@@ -1,12 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { ApiGame } from '../types';
 
-const API_URLS = [
-  'https://static2.krepsinis.net/Uploads/scoreboard.js',
-  'https://www.sportas.lt/Uploads/scoreboard.js'
-];
-
-const PROXY_URL = 'https://api.allorigins.win/raw?url=';
+// Same-origin Vercel Function (api/scoreboard.ts) proxies the feed server-side.
+const API_URLS = ['/api/scoreboard'];
 
 export function useGameApi(isEnabled: boolean = true) {
   const [data, setData] = useState<ApiGame[] | null>(null);
@@ -29,19 +25,13 @@ export function useGameApi(isEnabled: boolean = true) {
 
     const fetchData = async () => {
       try {
-        const timestamp = Date.now();
-        const random = Math.floor(Math.random() * 1000000);
-        const queryParams = `?t=${timestamp}&r=${random}`;
-        
         let fetchedData;
         let lastError;
 
-        // 1. Try Direct Fetch
         for (const url of API_URLS) {
             if (signal.aborted) return;
             try {
-                const fullUrl = `${url}${queryParams}`;
-                const res = await fetch(fullUrl, { signal });
+                const res = await fetch(url, { signal });
                 if (res.ok) {
                     fetchedData = await res.json();
                     break;
@@ -49,25 +39,6 @@ export function useGameApi(isEnabled: boolean = true) {
             } catch (e) {
                 if ((e as Error).name === 'AbortError') return;
                 lastError = e;
-            }
-        }
-
-        // 2. Try Proxy if Direct failed
-        if (!fetchedData && !signal.aborted) {
-             for (const url of API_URLS) {
-                if (signal.aborted) return;
-                try {
-                    const fullUrl = `${url}${queryParams}`;
-                    const proxyUrl = `${PROXY_URL}${encodeURIComponent(fullUrl)}`;
-                    const res = await fetch(proxyUrl, { signal });
-                    if (res.ok) {
-                        fetchedData = await res.json();
-                        break;
-                    }
-                } catch (e) {
-                    if ((e as Error).name === 'AbortError') return;
-                    lastError = e;
-                }
             }
         }
 

@@ -8,6 +8,14 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        // Local dev stand-in for the Vercel Function in api/scoreboard.ts
+        proxy: {
+          '/api/scoreboard': {
+            target: 'https://www.sportas.lt',
+            changeOrigin: true,
+            rewrite: () => '/Uploads/scoreboard.js',
+          },
+        },
       },
       plugins: [react()],
       define: {
