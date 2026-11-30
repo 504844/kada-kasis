@@ -1,90 +1,66 @@
-import { useState, useEffect, useRef } from 'react';
-import { ApiGame } from '../types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiGame, Game } from '../types';
+import { transformApiGame } from './useGameTransformation';
 
-// Same-origin Vercel Function (api/scoreboard.ts) proxies the feed server-side.
-const API_URLS = ['/api/scoreboard'];
+const ENDPOINT = '/api/scoreboard';
+const POLL_MS = 15_000;
 
-export function useGameApi(isEnabled: boolean = true) {
-  const [data, setData] = useState<ApiGame[] | null>(null);
-  const [loading, setLoading] = useState(true);
+/**
+ * Polls the scoreboard while the page is visible; pauses in the background
+ * and refetches immediately when the user comes back.
+ */
+export function useGameApi() {
+  const [games, setGames] = useState<Game[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
-  const isMountedRef = useRef(true);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const lastJson = useRef('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controller = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    
-    if (!isEnabled) {
-        setLoading(false);
-        return;
-    }
+  const fetchNow = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    controller.current?.abort();
+    const ac = new AbortController();
+    controller.current = ac;
+    setRefreshing(true);
 
-    const abortController = new AbortController();
-    const signal = abortController.signal;
-
-    const fetchData = async () => {
-      try {
-        let fetchedData;
-        let lastError;
-
-        for (const url of API_URLS) {
-            if (signal.aborted) return;
-            try {
-                const res = await fetch(url, { signal });
-                if (res.ok) {
-                    fetchedData = await res.json();
-                    break;
-                }
-            } catch (e) {
-                if ((e as Error).name === 'AbortError') return;
-                lastError = e;
-            }
-        }
-
-        if (!isMountedRef.current) return;
-
-        if (!fetchedData) {
-          throw lastError || new Error('Nepavyko gauti duomenų iš serverio.');
-        }
-        
-        let rawGames: ApiGame[] = [];
-        if (fetchedData && Array.isArray(fetchedData.games)) {
-          rawGames = fetchedData.games;
-        } else if (Array.isArray(fetchedData)) {
-          rawGames = fetchedData;
-        } else if (typeof fetchedData === 'object') {
-           rawGames = [];
-        }
-
-        // Only update state if data changed (simple equality check or deep check)
-        // For performance, we set it and let React handle the re-render optimizations or useMemo downstream
-        setData(rawGames);
-        setError(null);
-      } catch (err) {
-        if (isMountedRef.current && (err as Error).name !== 'AbortError') {
-            console.error("Fetch error:", err);
-            setError(err instanceof Error ? err.message : 'Failed to fetch data');
-        }
-      } finally {
-        if (isMountedRef.current) {
-            setLoading(prev => prev ? false : prev);
-            // Schedule next fetch
-            timeoutRef.current = setTimeout(fetchData, 10000);
+    try {
+      const res = await fetch(ENDPOINT, { signal: ac.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (text !== lastJson.current) {
+        lastJson.current = text;
+        const data = JSON.parse(text);
+        const raw: ApiGame[] = Array.isArray(data?.games) ? data.games : [];
+        setGames(raw.map(transformApiGame));
+      }
+      setError(null);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      setError('Nepavyko atnaujinti rezultatų');
+    } finally {
+      if (!ac.signal.aborted) {
+        setRefreshing(false);
+        if (document.visibilityState === 'visible') {
+          timer.current = setTimeout(fetchNow, POLL_MS);
         }
       }
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNow();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') fetchNow();
+      else if (timer.current) clearTimeout(timer.current);
     };
-
-    fetchData();
-
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-        isMountedRef.current = false;
-        abortController.abort();
-        if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current);
-        }
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (timer.current) clearTimeout(timer.current);
+      controller.current?.abort();
     };
-  }, [isEnabled]);
+  }, [fetchNow]);
 
-  return { data, loading, error };
+  return { games, error, refreshing, refresh: fetchNow };
 }
