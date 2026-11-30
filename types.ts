@@ -1,5 +1,6 @@
 export interface ApiGame {
   event_key: string;
+  sport_type?: string;
   event_timestamp: string;
   event_status: string;
   event_home_team: string;
@@ -13,14 +14,9 @@ export interface ApiGame {
   event_home_team_logo: string;
   event_away_team_logo: string;
   event_quarter: string;
-  event_finished_timestamp: string;
-  last_change: string;
-  is_live: string;
-  priority: string | null;
-  day_filter: string;
+  is_live: string | number;
   full_status: string;
-  winner: string | false;
-  default_filter: boolean;
+  day_filter: string;
 }
 
 export interface Team {
@@ -29,26 +25,20 @@ export interface Team {
   logo: string;
 }
 
+export type GameStatus = 'scheduled' | 'live' | 'final';
+
 export interface Game {
   id: string;
+  sport: 'basketball' | 'football' | string;
   homeTeam: Team;
   awayTeam: Team;
-  homeScore: number;
-  awayScore: number;
-  status: 'scheduled' | 'live' | 'final';
-  startTime: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  status: GameStatus;
+  startTime: Date;
   league: string;
-  date: string;
-  quarter?: string;
+  /** Compact live period, e.g. "3 kėl 4'" */
+  period?: string;
 }
 
-export interface UserPreferences {
-  favoriteTeams: string[];
-}
-
-export interface FilterOption {
-  id: string;
-  label: string;
-  type: 'league' | 'status' | 'time';
-  active: boolean;
-}
+export type DayKey = 'earlier' | 'yesterday' | 'today' | 'tomorrow' | 'later';
