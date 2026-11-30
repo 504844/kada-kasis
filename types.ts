@@ -41,4 +41,4 @@ export interface Game {
   period?: string;
 }
 
-export type DayKey = 'earlier' | 'yesterday' | 'today' | 'tomorrow' | 'later';
+
