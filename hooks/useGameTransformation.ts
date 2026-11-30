@@ -3,7 +3,7 @@ import { ApiGame, Game } from '../types';
 function getFullLogoUrl(logo: string): string {
   if (!logo) return '';
   if (logo.startsWith('http')) return logo;
-  return `https://static2.krepsinis.net${logo}`;
+  return `https://www.sportas.lt${logo}`;
 }
 
 function getGameStatus(status: string, isLive: string): Game['status'] {
