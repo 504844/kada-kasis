@@ -6,14 +6,9 @@ const SOURCES = [
   'https://static2.krepsinis.net/Uploads/scoreboard.js',
 ];
 
-// Look like a normal browser visit from sportas.lt. The previous custom UA
-// ("Mozilla/5.0 (sportas.vercel.app)") is an easy thing for upstream to block.
 const HEADERS: Record<string, string> = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  Accept: 'application/json, text/javascript, */*; q=0.01',
-  'Accept-Language': 'lt-LT,lt;q=0.9,en;q=0.8',
-  Referer: 'https://www.sportas.lt/',
+  'User-Agent': 'Mozilla/5.0 (sportas.vercel.app)',
+  Accept: 'application/json',
 };
 
 export async function GET(): Promise<Response> {
